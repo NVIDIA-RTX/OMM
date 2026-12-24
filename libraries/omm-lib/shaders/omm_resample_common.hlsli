@@ -37,7 +37,9 @@ namespace raster
         return OmmSoftwareSampleLevel(t_alphaTexture, texCoord, uint2(g_GlobalConstants.TexSize),
             g_GlobalConstants.TextureAddressMode, g_GlobalConstants.FilterType, g_GlobalConstants.BorderAlpha);
 #else
-        return t_alphaTexture.SampleLevel(OMM_GLOBAL_SAMPLER(g_GlobalConstants.SamplerIndex), texCoord, 0);
+        float4 color;
+        OMM_GLOBAL_SAMPLE(color, t_alphaTexture, SampleLevel, g_GlobalConstants.SamplerIndex, texCoord)
+        return color;
 #endif
     }
 
@@ -47,13 +49,21 @@ namespace raster
         return OmmSoftwareGather(t_alphaTexture, texCoord, uint2(g_GlobalConstants.TexSize),
             g_GlobalConstants.TextureAddressMode, IN_ALPHA_TEXTURE_CHANNEL, g_GlobalConstants.BorderAlpha);
 #elif IN_ALPHA_TEXTURE_CHANNEL == 0
-        return t_alphaTexture.GatherRed(OMM_GLOBAL_SAMPLER(g_GlobalConstants.SamplerIndex), texCoord, 0);
+        float4 alpha;
+        OMM_GLOBAL_SAMPLE(alpha, t_alphaTexture, GatherRed, g_GlobalConstants.SamplerIndex, texCoord)
+        return alpha;
 #elif IN_ALPHA_TEXTURE_CHANNEL == 1
-        return t_alphaTexture.GatherGreen(OMM_GLOBAL_SAMPLER(g_GlobalConstants.SamplerIndex), texCoord, 0);
+        float4 alpha;
+        OMM_GLOBAL_SAMPLE(alpha, t_alphaTexture, GatherGreen, g_GlobalConstants.SamplerIndex, texCoord)
+        return alpha;
 #elif IN_ALPHA_TEXTURE_CHANNEL == 2
-        return t_alphaTexture.GatherBlue(OMM_GLOBAL_SAMPLER(g_GlobalConstants.SamplerIndex), texCoord, 0);
+        float4 alpha;
+        OMM_GLOBAL_SAMPLE(alpha, t_alphaTexture, GatherBlue, g_GlobalConstants.SamplerIndex, texCoord)
+        return alpha;
 #else
-        return t_alphaTexture.GatherAlpha(OMM_GLOBAL_SAMPLER(g_GlobalConstants.SamplerIndex), texCoord, 0);
+        float4 alpha;
+        OMM_GLOBAL_SAMPLE(alpha, t_alphaTexture, GatherAlpha, g_GlobalConstants.SamplerIndex, texCoord)
+        return alpha;
 #endif
     }
 #if defined(OMM_GPU_REFERENCE_MODE) && OMM_GPU_REFERENCE_MODE
