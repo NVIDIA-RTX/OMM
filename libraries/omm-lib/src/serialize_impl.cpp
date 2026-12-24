@@ -96,7 +96,10 @@ namespace Cpu
         os.write(reinterpret_cast<const char*>(&inputDesc.alphaMode), sizeof(inputDesc.alphaMode));
 
         os.write(reinterpret_cast<const char*>(&inputDesc.texCoordFormat), sizeof(inputDesc.texCoordFormat));
-        const size_t texCoordsSize = GetTexCoordFormatSize(inputDesc.texCoordFormat) * (_GetMaxIndex(inputDesc) + 1);
+        const size_t texCoordFormatSize = GetTexCoordFormatSize(inputDesc.texCoordFormat);
+        const size_t texCoordStrideInBytes = inputDesc.texCoordStrideInBytes == 0 ? texCoordFormatSize : inputDesc.texCoordStrideInBytes;
+        // The last texCoord is not followed by padding: the memory after it may be out of bounds.
+        const size_t texCoordsSize = texCoordStrideInBytes * _GetMaxIndex(inputDesc) + texCoordFormatSize;
         os.write(reinterpret_cast<const char*>(&texCoordsSize), sizeof(texCoordsSize));
         if (texCoordsSize != 0)
         {
@@ -144,7 +147,7 @@ namespace Cpu
         os.write(reinterpret_cast<const char*>(&inputDesc.maxSubdivisionLevel), sizeof(inputDesc.maxSubdivisionLevel));
         os.write(reinterpret_cast<const char*>(&inputDesc.maxArrayDataSize), sizeof(inputDesc.maxArrayDataSize));
         
-        size_t numSubdivLvls = inputDesc.subdivisionLevels == nullptr ? 0 : inputDesc.indexCount;
+        size_t numSubdivLvls = inputDesc.subdivisionLevels == nullptr ? 0 : inputDesc.indexCount / 3;
         os.write(reinterpret_cast<const char*>(&numSubdivLvls), sizeof(numSubdivLvls));
         if (numSubdivLvls != 0)
         {

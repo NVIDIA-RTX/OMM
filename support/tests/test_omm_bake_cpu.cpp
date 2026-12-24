@@ -2582,6 +2582,68 @@ namespace {
 			});
 	}
 
+	TEST_P(OMMBakeTestCPU, SerializeInputBufferSizes) {
+
+		struct Vertex { float normal[3]; float2 uv; };
+		const std::vector<Vertex> vertices = { {{}, { 0.f, 0.f }}, {{}, { 1.f, 0.f }}, {{}, { 0.f, 1.f }}, {{}, { 1.f, 1.f }} };
+		const uint32_t indices[] = { 0, 1, 2, 2, 1, 3 };
+		// Two triangles, so only the first two levels belong to the input. The rest is unrelated memory.
+		std::vector<uint8_t> subdivisionLevels = { 2, 3, 0, 0, 0, 0 };
+
+		vmtest::TextureFP32 texture(64, 64, 1, EnableZOrder(), -1.f, &StandardCircle);
+
+		omm::Cpu::BakeInputDesc desc;
+		desc.texture = CreateTexture(texture.GetDesc());
+		desc.alphaMode = omm::AlphaMode::Test;
+		desc.texCoordFormat = omm::TexCoordFormat::UV32_FLOAT;
+		desc.texCoords = &vertices[0].uv;
+		desc.texCoordStrideInBytes = sizeof(Vertex);
+		desc.indexFormat = omm::IndexFormat::UINT_32;
+		desc.indexBuffer = indices;
+		desc.indexCount = 6;
+		desc.subdivisionLevels = subdivisionLevels.data();
+
+		auto serialize = [&]() {
+			omm::Cpu::DeserializedDesc dataToSerialize;
+			dataToSerialize.numInputDescs = 1;
+			dataToSerialize.inputDescs = &desc;
+
+			omm::Cpu::SerializedResult serializedRes = 0;
+			EXPECT_EQ(omm::Cpu::Serialize(_baker, dataToSerialize, &serializedRes), omm::Result::SUCCESS);
+			const omm::Cpu::BlobDesc* blob = nullptr;
+			EXPECT_EQ(omm::Cpu::GetSerializedResultDesc(serializedRes, &blob), omm::Result::SUCCESS);
+			std::vector<uint8_t> data((const uint8_t*)blob->data, (const uint8_t*)blob->data + blob->size);
+			EXPECT_EQ(omm::Cpu::DestroySerializedResult(serializedRes), omm::Result::SUCCESS);
+			return data;
+		};
+
+		std::vector<uint8_t> data = serialize();
+
+		std::fill(subdivisionLevels.begin() + 2, subdivisionLevels.end(), uint8_t(0xFF));
+		EXPECT_TRUE(data == serialize()) << "memory after the last subdivision level was serialized";
+
+		omm::Cpu::BlobDesc blob;
+		blob.data = data.data();
+		blob.size = data.size();
+		omm::Cpu::DeserializedResult deserializedRes = nullptr;
+		ASSERT_EQ(omm::Cpu::Deserialize(_baker, blob, &deserializedRes), omm::Result::SUCCESS);
+		const omm::Cpu::DeserializedDesc* deserialized = nullptr;
+		ASSERT_EQ(omm::Cpu::GetDeserializedDesc(deserializedRes, &deserialized), omm::Result::SUCCESS);
+
+		const omm::Cpu::BakeInputDesc& result = deserialized->inputDescs[0];
+		ASSERT_EQ(result.texCoordStrideInBytes, sizeof(Vertex));
+		for (size_t i = 0; i < vertices.size(); ++i)
+		{
+			const float2& uv = *(const float2*)((const uint8_t*)result.texCoords + i * result.texCoordStrideInBytes);
+			EXPECT_EQ(uv.x, vertices[i].uv.x);
+			EXPECT_EQ(uv.y, vertices[i].uv.y);
+		}
+		EXPECT_EQ(result.subdivisionLevels[0], 2);
+		EXPECT_EQ(result.subdivisionLevels[1], 3);
+
+		EXPECT_EQ(omm::Cpu::DestroyDeserializedResult(deserializedRes), omm::Result::SUCCESS);
+	}
+
 	TEST_P(OMMBakeTestCPU, FineSchedulingMatchesSerial) {
 		uint32_t triangleIndices[] = { 0, 1, 2, 3, 4, 5, 6, 6, 6 };
 		float texCoords[] = {
