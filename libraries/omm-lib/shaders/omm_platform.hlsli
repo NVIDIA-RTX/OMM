@@ -56,8 +56,30 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
         resourceType resourceName : OMM_REGISTER(regName, bindingIndex);
     #define OMM_SAMPLER( resourceType, resourceName, regName, bindingIndex ) \
         resourceType resourceName : OMM_REGISTER(regName, bindingIndex);
-    #define OMM_DECLARE_GLOBAL_SAMPLERS SamplerState s_samplers[] : OMM_REGISTER(s, 0);
-    #define OMM_GLOBAL_SAMPLER(samplerIndex) s_samplers[samplerIndex]
+    // One register per sampler: D3D12 does not allow a sampler array to be mapped to static samplers.
+    #define OMM_DECLARE_GLOBAL_SAMPLERS \
+        SamplerState s_sampler0 : OMM_REGISTER(s, 0); \
+        SamplerState s_sampler1 : OMM_REGISTER(s, 1); \
+        SamplerState s_sampler2 : OMM_REGISTER(s, 2); \
+        SamplerState s_sampler3 : OMM_REGISTER(s, 3); \
+        SamplerState s_sampler4 : OMM_REGISTER(s, 4); \
+        SamplerState s_sampler5 : OMM_REGISTER(s, 5); \
+        SamplerState s_sampler6 : OMM_REGISTER(s, 6); \
+        SamplerState s_sampler7 : OMM_REGISTER(s, 7);
+    // result = tex.method(<sampler at samplerIndex>, uv, 0)
+    #define OMM_GLOBAL_SAMPLE(result, tex, method, samplerIndex, uv) \
+        [branch] \
+        switch (samplerIndex) \
+        { \
+        case 0:  result = tex.method(s_sampler0, uv, 0); break; \
+        case 1:  result = tex.method(s_sampler1, uv, 0); break; \
+        case 2:  result = tex.method(s_sampler2, uv, 0); break; \
+        case 3:  result = tex.method(s_sampler3, uv, 0); break; \
+        case 4:  result = tex.method(s_sampler4, uv, 0); break; \
+        case 5:  result = tex.method(s_sampler5, uv, 0); break; \
+        case 6:  result = tex.method(s_sampler6, uv, 0); break; \
+        default: result = tex.method(s_sampler7, uv, 0); break; \
+        }
 
 #define OMM_SUBRESOURCE( resourceType, alias, name ) \
         static resourceType alias = name;
@@ -110,6 +132,12 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
     #define InterlockedAdd
     #define InterlockedMax
 
+#endif
+
+// Custom engines that only define OMM_GLOBAL_SAMPLER keep indexing their own sampler declaration.
+#ifndef OMM_GLOBAL_SAMPLE
+#define OMM_GLOBAL_SAMPLE(result, tex, method, samplerIndex, uv) \
+    result = tex.method(OMM_GLOBAL_SAMPLER(samplerIndex), uv, 0);
 #endif
 
 #define GPU_ASSERT(expr) \
