@@ -36,7 +36,7 @@ void main(uint3 tid : SV_DispatchThreadID)
 	const uint subdivisionLevel		= GetSubdivisionLevel(texCoords);
 
 	uint hashTableEntryIndex;
-	hashTable::Result result		= FindOrInsertOMMEntry(texCoords, subdivisionLevel, hashTableEntryIndex);
+	hashTable::Result result		= FindOrInsertOMMEntry(t_indexBuffer, t_texCoordBuffer, texCoords, subdivisionLevel, primitiveIndex, hashTableEntryIndex);
 
 	int vmDescOffset = (int)SpecialIndex::FullyUnknownOpaque;
 
@@ -44,12 +44,6 @@ void main(uint3 tid : SV_DispatchThreadID)
 		result == hashTable::Result::Inserted || 
 		result == hashTable::Result::ReachedMaxAttemptCount)
 	{
-		// Store the primitiveIndex in the hash table so it can be referenced later by primitives referencing this one
-		if (result == hashTable::Result::Inserted)
-		{
-			hashTable::Store(hashTableEntryIndex, primitiveIndex);
-		}
-
 		const OMMFormat ommFormat		= (OMMFormat)g_GlobalConstants.OMMFormat;
 		const uint numMicroTriangles	= GetNumMicroTriangles(subdivisionLevel);
 
