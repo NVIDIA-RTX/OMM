@@ -129,7 +129,7 @@ int GetSourcePrimitiveIndex(int primitiveIndex)
 		if (primitiveIndexOrHashTableEntryIndex < -4)
 		{
 			const uint hashTableEntryIndex = -(primitiveIndexOrHashTableEntryIndex + 5);
-			const uint primitiveIndexRef = OMM_SUBRESOURCE_LOAD(HashTableBuffer, 8 * hashTableEntryIndex + 4); // [hash|primitiveIndex]
+			const uint primitiveIndexRef = OMM_SUBRESOURCE_LOAD(HashTableBuffer, 8 * hashTableEntryIndex) - 1; // Slot 0 holds primitiveIndex + 1
 			return primitiveIndexRef;
 		}
 

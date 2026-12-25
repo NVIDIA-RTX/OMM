@@ -102,6 +102,13 @@ uint GetHash(TexCoords tex, uint subdivisionLevel)
 		seed);
 }
 
+bool TexCoordsEqual(TexCoords a, TexCoords b)
+{
+	return all(asuint(a.p0) == asuint(b.p0)) &&
+		all(asuint(a.p1) == asuint(b.p1)) &&
+		all(asuint(a.p2) == asuint(b.p2));
+}
+
 float2 UnpackUNORM16Pair(uint packed)
 {
     float2 data;
