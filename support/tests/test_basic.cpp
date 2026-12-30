@@ -277,6 +277,49 @@ namespace {
 	}
 #endif
 
+	TEST_F(GpuTest, DispatchMaxSubdivisionLevelValidation) {
+		omm::Gpu::Pipeline pipeline = 0;
+		omm::Gpu::PipelineConfigDesc pipelineCfg = {};
+		pipelineCfg.renderAPI = omm::Gpu::RenderAPI::Vulkan;
+		ASSERT_EQ(omm::Gpu::CreatePipeline(_baker, pipelineCfg, &pipeline), omm::Result::SUCCESS);
+
+		auto makeConfig = [](uint8_t maxSubdiv, omm::Gpu::BakeFlags flags) {
+			omm::Gpu::DispatchConfigDesc cfg = {};
+			cfg.bakeFlags = flags;
+			cfg.runtimeSamplerDesc.addressingMode = omm::TextureAddressMode::Wrap;
+			cfg.runtimeSamplerDesc.filter = omm::TextureFilterMode::Linear;
+			cfg.alphaMode = omm::AlphaMode::Test;
+			cfg.alphaTextureWidth = 16;
+			cfg.alphaTextureHeight = 16;
+			cfg.alphaTextureChannel = 3;
+			cfg.texCoordFormat = omm::TexCoordFormat::UV32_FLOAT;
+			cfg.indexFormat = omm::IndexFormat::UINT_32;
+			cfg.indexCount = 3;
+			cfg.globalFormat = omm::Format::OC1_2_State;
+			cfg.alphaCutoffLessEqual = omm::OpacityState::Transparent;
+			cfg.alphaCutoffGreater = omm::OpacityState::Opaque;
+			cfg.maxSubdivisionLevel = maxSubdiv;
+			return cfg;
+		};
+
+		const omm::Gpu::DispatchChain* chain = nullptr;
+		const auto gfxFlags = omm::Gpu::BakeFlags::PerformSetupAndBake;
+		const auto csFlags = static_cast<omm::Gpu::BakeFlags>(
+			static_cast<uint32_t>(omm::Gpu::BakeFlags::PerformSetupAndBake) |
+			static_cast<uint32_t>(omm::Gpu::BakeFlags::ComputeOnly));
+
+		// Non-compute (Gfx) baking supports levels [0, 9] (matching OmmStaticBuffersImpl).
+		EXPECT_EQ(omm::Gpu::Dispatch(pipeline, makeConfig(9, gfxFlags), &chain), omm::Result::SUCCESS);
+		EXPECT_EQ(omm::Gpu::Dispatch(pipeline, makeConfig(10, gfxFlags), &chain), omm::Result::INVALID_ARGUMENT);
+
+		// Compute-only baking supports levels [0, 12].
+		EXPECT_EQ(omm::Gpu::Dispatch(pipeline, makeConfig(10, csFlags), &chain), omm::Result::SUCCESS);
+		EXPECT_EQ(omm::Gpu::Dispatch(pipeline, makeConfig(12, csFlags), &chain), omm::Result::SUCCESS);
+		EXPECT_EQ(omm::Gpu::Dispatch(pipeline, makeConfig(13, csFlags), &chain), omm::Result::INVALID_ARGUMENT);
+
+		EXPECT_EQ(omm::Gpu::DestroyPipeline(_baker, pipeline), omm::Result::SUCCESS);
+	}
+
 	class TextureTest : public ::testing::Test {
 	protected:
 		void SetUp() override {

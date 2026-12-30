@@ -264,7 +264,7 @@ ommResult  PipelineImpl::Validate(const ommGpuPipelineConfigDesc& config)
 ommResult  PipelineImpl::Validate(const ommGpuDispatchConfigDesc& config) const
 {
     const uint32_t MaxSubdivLevelAPI        = kMaxSubdivLevel;
-    const uint32_t MaxSubdivLevelGfx        = std::min<uint32_t>(MaxSubdivLevelAPI, OmmStaticBuffersImpl::kMaxSubdivisionLevelNum);
+    const uint32_t MaxSubdivLevelGfx        = std::min<uint32_t>(MaxSubdivLevelAPI, OmmStaticBuffersImpl::kMaxSubdivisionLevel);
     const uint32_t MaxSubdivLevelCS         = 12;
     const bool computeOnly                  = (((uint32_t)config.bakeFlags & (uint32_t)ommGpuBakeFlags_ComputeOnly) == (uint32_t)ommGpuBakeFlags_ComputeOnly);
     const bool doSetup                      = (((uint32_t)config.bakeFlags & (uint32_t)ommGpuBakeFlags_PerformSetup) == (uint32_t)ommGpuBakeFlags_PerformSetup);
@@ -275,7 +275,7 @@ ommResult  PipelineImpl::Validate(const ommGpuDispatchConfigDesc& config) const
     if (config.indexCount % 3 != 0)
         return m_log.InvalidArg("[Invalid Arg] - indexCount must be multiple of 3");
     if (!computeOnly && config.maxSubdivisionLevel > MaxSubdivLevelGfx)
-        return m_log.InvalidArg("[Invalid Arg] - maxSubdivisionLevel must be less than MaxSubdivLevelGfx(10) for non-compute only baking");
+        return m_log.InvalidArg("[Invalid Arg] - maxSubdivisionLevel must be less than or equal to MaxSubdivLevelGfx(9) for non-compute only baking");
     if (computeOnly && config.maxSubdivisionLevel > MaxSubdivLevelCS)
         return m_log.InvalidArg("[Invalid Arg] - maxSubdivisionLevel must be less than MaxSubdivLevelCS(12)");
     if (config.enableSubdivisionLevelBuffer)
