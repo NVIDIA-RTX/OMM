@@ -13,6 +13,7 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 #include "texture_impl.h"
 #include <omm.h>
 #include <array>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -417,6 +418,46 @@ namespace {
 				this->template CheckBilinear<ommTextureAddressMode_Clamp, false>(mip);
 				this->template CheckBilinear<ommTextureAddressMode_Border, false>(mip);
 				this->template CheckBilinear<ommTextureAddressMode_MirrorOnce, false>(mip);
+			}
+		}
+	}
+
+	TYPED_TEST(TextureSampling, GetTextureDescRoundTripWithoutOverflow) {
+		constexpr uint8_t kSentinel = 0xA5;
+		constexpr size_t kGuardBytes = 4096;
+		const size_t sizePerPixel = TypeParam::format == ommCpuTextureFormat_FP32 ? sizeof(float) : sizeof(uint8_t);
+
+		std::array<std::vector<uint8_t>, 3> outBuffers;
+		std::array<ommCpuTextureMipDesc, 3> outMips;
+		for (int mip = 0; mip < 3; ++mip) {
+			const size_t payloadBytes = size_t(this->_sizes[mip].x) * size_t(this->_sizes[mip].y) * sizePerPixel;
+			outBuffers[mip].assign(payloadBytes + kGuardBytes, kSentinel);
+			outMips[mip] = ommCpuTextureMipDescDefault();
+			outMips[mip].textureData = outBuffers[mip].data();
+		}
+
+		ommCpuTextureDesc outDesc = ommCpuTextureDescDefault();
+		outDesc.mips = outMips.data();
+		outDesc.mipCount = uint32_t(outMips.size());
+		ASSERT_EQ(ommCpuGetTextureDesc(this->_texture, &outDesc), ommResult_SUCCESS);
+
+		EXPECT_EQ(outDesc.format, TypeParam::format);
+		EXPECT_EQ(outDesc.mipCount, 3u);
+
+		for (int mip = 0; mip < 3; ++mip) {
+			const int2 size = this->_sizes[mip];
+			const size_t payloadBytes = size_t(size.x) * size_t(size.y) * sizePerPixel;
+			EXPECT_EQ(outMips[mip].width, uint32_t(size.x));
+			EXPECT_EQ(outMips[mip].height, uint32_t(size.y));
+			EXPECT_EQ(outMips[mip].rowPitch, uint32_t(size.x));
+
+			const uint8_t* expectedData = TypeParam::format == ommCpuTextureFormat_FP32
+				? reinterpret_cast<const uint8_t*>(this->_data32[mip].data())
+				: this->_data8[mip].data();
+			EXPECT_EQ(std::memcmp(outBuffers[mip].data(), expectedData, payloadBytes), 0) << "mip=" << mip;
+
+			for (size_t i = payloadBytes; i < outBuffers[mip].size(); ++i) {
+				ASSERT_EQ(outBuffers[mip][i], kSentinel) << "Out-of-bounds write at mip=" << mip << " byte=" << i;
 			}
 		}
 	}
