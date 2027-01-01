@@ -302,12 +302,14 @@ namespace omm
                     const uint8_t* src = (uint8_t*)(m_data + m_mips[mipIt].dataOffset);
                     uint8_t* dst = (uint8_t*)(desc.mips[mipIt].textureData);
 
-                    for (int i = 0; i < m_mips[mipIt].numElements; ++i)
+                    for (size_t i = 0; i < m_mips[mipIt].numElements; ++i)
                     {
-                        const int2 pos = From1Dto2D<TilingMode::MortonZ>(i, m_mips[mipIt].size);
+                        const int2 pos = From1Dto2D<TilingMode::MortonZ>((uint32_t)i, m_mips[mipIt].size);
+                        if (pos.x >= m_mips[mipIt].size.x || pos.y >= m_mips[mipIt].size.y)
+                            continue;
 
                         const uint8_t* cpySrc = src + i * sizePerPixel;
-                        uint8_t* cpyDst = dst + (pos.x + pos.y * desc.mips[mipIt].rowPitch) * sizePerPixel;
+                        uint8_t* cpyDst = dst + (size_t(pos.x) + size_t(pos.y) * desc.mips[mipIt].rowPitch) * sizePerPixel;
 
                         memcpy(cpyDst, cpySrc, sizePerPixel);
                     }
